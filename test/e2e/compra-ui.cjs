@@ -42,3 +42,16 @@ const ok = (c, t) => { console.log(c ? 'OK  ' : 'FALLO', t); if (!c) process.exi
   ok(errs.length === 0, 'Sin errores de JS ' + errs.join('|'));
   await b.close();
 })();
+// iPhone: se manda al atajo "Compra Rutina" con una cosa por línea
+(async () => {
+  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+  await ctx.route(BASE + '/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const NUBE={url:'',anonKey:'',google:false};" }));
+  const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.addInitScript(() => { window.rutina = { platform: 'win32', load: async () => { try { return JSON.parse(localStorage.getItem('stub')); } catch { return null; } }, save: async (x) => { localStorage.setItem('stub', JSON.stringify(x)); return true; } }; });
+  await p.goto(BASE + '/index.html'); await p.waitForSelector('.sheet'); await p.fill('input[placeholder="Tu nombre"]', 'Ana'); await p.click('text=Empezar con un plan de ejemplo'); await p.waitForSelector('.slot');
+  await p.click('nav >> text=Compra'); await p.click('#a-recordatorios'); await p.waitForSelector('#atajo-url');
+  const url = await p.getAttribute('#atajo-url', 'data-url'), u = new URL(url), lineas = u.searchParams.get('text').split('\n');
+  console.log((url.startsWith('shortcuts://run-shortcut?') && u.searchParams.get('name') === 'Compra Rutina' && lineas.length >= 5 && lineas.every((l) => l && !l.startsWith('-')) ? 'OK  ' : 'FALLO') + ' iPhone: abre el atajo “Compra Rutina” con una cosa por línea (' + lineas.length + ')');
+  console.log((await p.locator('#atajo-pasos li').count() === 6 ? 'OK  ' : 'FALLO') + ' Explica cómo crear el atajo');
+  if (errs.length) { console.log('FALLO errores JS ' + errs.join('|')); process.exitCode = 1; } await b.close();
+})();

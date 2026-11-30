@@ -439,3 +439,4 @@ textarea{font:inherit;width:100%;resize:vertical}
 .aviso-prot{color:var(--orange,#c9730a);padding:0 4px}
 .guia-lista{margin:0;padding-left:1.2rem;display:grid;gap:6px;color:var(--muted);font-size:14px}
 .guia-lista b{color:var(--ink)}
+.atajo-ayuda summary{color:var(--accent);cursor:pointer;font-size:14px;margin-bottom:8px}

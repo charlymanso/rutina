@@ -51,14 +51,29 @@ export function anadirCompra() {
     onSave: () => { const n = nom.value.trim(); if (!n) return 'Escribe qué quieres añadir.'; data.extrasCompra.push({ id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n, q: cant.value.trim(), s: sec, ok: false }); commit(); } });
   setTimeout(() => nom.focus(), 50);
 }
+const ATAJO = 'Compra Rutina';
+const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const abrirURL = (u) => { window.location.href = u; };
 export function viewCompra() {
   const k = L.claveCompra(S.compSel), marc = (data.compra[k] && data.compra[k].marcados) || {}, tot = L.listaCompra(data, S.compSel), ids = Object.keys(tot), ex = data.extrasCompra, total = ids.length + ex.length, hechos = ids.filter((i) => marc[i]).length + ex.filter((x) => x.ok).length;
   const copiar = async () => {
     const txt = L.textoCompra(data, S.compSel);
     try { await navigator.clipboard.writeText(txt); toast('Lista copiada.'); } catch { const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = txt; document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); toast(ok ? 'Lista copiada.' : 'No se pudo copiar.'); }
   };
+  // En iPhone, Recordatorios pega todo en uno solo: se manda al atajo "Compra Rutina", que crea un recordatorio por línea en tu lista.
+  const enviarAtajo = (ls) => {
+    const url = `shortcuts://run-shortcut?name=${encodeURIComponent(ATAJO)}&input=text&text=${encodeURIComponent(ls.join('\n'))}`, paso = (t) => h('li', {}, t);
+    sheet({ title: 'A Recordatorios', save: 'Enviar', onSave: () => { abrirURL(url); }, body: [
+      h('p', { id: 'atajo-url', 'data-url': url }, `${ls.length} ${ls.length === 1 ? 'cosa' : 'cosas'} (solo lo que te falta por comprar). Se mandan a tu lista con el atajo “${ATAJO}”.`),
+      h('details', { class: 'atajo-ayuda' }, h('summary', {}, '¿Aún no tienes el atajo? Cómo crearlo (solo una vez)'),
+        h('ol', { class: 'guia-lista', id: 'atajo-pasos' }, paso('Abre la app Atajos y pulsa + para crear uno nuevo.'), paso(`Ponle de nombre “${ATAJO}”, escrito exactamente así.`),
+          paso('Añade la acción “Dividir texto”. Toca el texto azul y elige “Entrada del atajo”; en el separador elige “Nueva línea”.'),
+          paso('Añade “Repetir con cada”, que coge el texto dividido.'), paso('Dentro de la repetición añade “Añadir recordatorio nuevo”: como texto, “Elemento repetido”; como lista, la de la compra que compartes.'),
+          paso('Guárdalo y vuelve aquí a pulsar Enviar.')))] });
+  };
   const aRecordatorios = async () => {
     const ls = L.lineasCompra(data, S.compSel), txt = ls.join('\n'); if (!ls.length) return toast('No queda nada por comprar.');
+    if (esIOS()) return enviarAtajo(ls);
     let ok = true; try { await navigator.clipboard.writeText(txt); } catch { const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = txt; document.body.append(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); }
     if (!ok) return toast('No se pudo copiar.');
     sheet({ title: 'Copiado', cancel: 'Entendido', body: [h('p', {}, `${ls.length} ${ls.length === 1 ? 'cosa copiada' : 'cosas copiadas'}, una por línea (solo lo que te falta por comprar).`),
