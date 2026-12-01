@@ -277,6 +277,16 @@ assert.equal(L.esVersionNueva('0.1.10', 'v0.1.9'), false);
     assert.deepEqual(ids('Carne picada mixta (Lidl)'), ['a']); assert.deepEqual(ids('Pechuga de pavo en lonchas (ElPozo)'), ['b']); assert.deepEqual(ids('Arroces redondos (SOS)'), ['d'], 'plurales');
     assert.deepEqual(ids('Leche semidesnatada (Pascual)'), [], 'no se mezcla lo que se mide distinto'); assert.deepEqual(ids('Leche semidesnatada (Pascual)', 'ml'), ['c']); assert.deepEqual(ids('Chocolate negro'), []);
   }
+  // orden de los ejercicios de un día
+  {
+    const m = normalize(makeTemplate()), d = L.parseISO('2026-12-07'), f = '2026-12-07';   // lunes
+    m.entreno.sesiones = [{ id: 'a', t: 'Push', dias: [0], ej: [{ n: 'Press banca', s: '4×8', c: true }, { n: 'Fondos', s: '3×10', c: false }] }];
+    m.dias[f] = { ejExtra: [{ n: 'Aperturas', s: '3×12', c: true }] };
+    assert.deepEqual(L.ejerciciosDelDia(m, d).map((e) => e.n), ['Press banca', 'Fondos', 'Aperturas']);
+    m.dias[f].ejOrden = ['aperturas', 'press-banca']; assert.deepEqual(L.ejerciciosDelDia(m, d).map((e) => e.n), ['Aperturas', 'Press banca', 'Fondos'], 'el orden de hoy manda; lo que no está va detrás');
+    assert.deepEqual(m.entreno.sesiones[0].ej.map((e) => e.n), ['Press banca', 'Fondos'], 'el plan no cambia');
+    assert.deepEqual(normalize({ dias: { [f]: { ejOrden: ['x', 3, ''] } } }).dias[f].ejOrden, ['x']);
+  }
   // extras de la compra
   const c = makeTemplate(); c.extrasCompra = [{ id: 'x1', n: 'Papel de cocina', q: '2 packs', s: 'otros', ok: false }, { id: 'x2', n: 'Pollo extra', q: '', s: 'carne', ok: false }];
   { const ls = L.lineasCompra(c, 2); assert.ok(ls.includes('Papel de cocina (2 packs)') && ls.includes('Pollo extra') && ls.every((x) => !x.startsWith('-') && x === x.trim()), 'para Recordatorios: una cosa por línea, sin títulos');

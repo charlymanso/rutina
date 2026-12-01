@@ -44,6 +44,12 @@ const pulsarBorrar = async (p, sel) => { const bx = await p.locator(sel).boundin
   await p.click('#quitar-' + primero.replace('ficha-', '')); await p.click('.toast-undo'); await p.waitForTimeout(250); ok(await p.locator('#' + primero).count() === 1 && await p.locator('#ej-restaurar').count() === 0, 'Deshacer también devuelve uno del plan');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok(await p.locator('.sheet').count() === 0, 'Escape cierra la ventana');
   ok(p.errs.length === 0, 'Sin errores JS ' + p.errs.join('|'));
+  // ---- ordenar los ejercicios de hoy ----
+  { await p.click('#slot-gym'); await p.waitForSelector('#ej-anadir'); const nombres = () => p.locator('.ficha .ficha-nombre').evaluateAll((l) => l.map((x) => x.firstChild.textContent));
+    const n0 = await nombres(); ok(await p.locator('.ficha .ord-sube').first().isDisabled(), 'Ordenar: el primero no puede subir');
+    await p.locator('.ficha .ord-baja').first().click(); await p.waitForTimeout(250); const n1 = await nombres(); ok(n1[0] === n0[1] && n1[1] === n0[0], 'Bajar el primero lo pasa al segundo lugar ' + n0.slice(0, 3) + ' → ' + n1.slice(0, 3));
+    await p.locator('.sheet').last().locator('header .btn:not(.plain)').click(); await p.reload(); await p.waitForSelector('#slot-gym'); await p.click('#slot-gym'); await p.waitForSelector('#ej-anadir');
+    ok((await nombres())[0] === n0[1], 'El orden de hoy se guarda'); await p.locator('.sheet').last().locator('header .btn:not(.plain)').click(); await p.waitForTimeout(200); }
   // ---- móvil: deslizar ----
   p = await nuevo(b, true);
   await p.click('#slot-gym'); await p.waitForSelector('#ej-anadir'); ok(await p.locator('.hint-swipe').isVisible(), 'En móvil hay una pista para deslizar');

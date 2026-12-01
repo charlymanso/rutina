@@ -210,7 +210,10 @@ export function ejerciciosDelDia(data, d) {
     const k = slug(e.n); if (quitar.includes(k) || vistos.has(k)) continue;   // un ejercicio repetido en dos sesiones sale una sola vez
     vistos.add(k); out.push(s === ses ? e : { ...e, bloque: s.id, origen: s.t });
   }
-  return out.concat(extra.map((e) => ({ ...e, extra: true })));
+  const todos = out.concat(extra.map((e) => ({ ...e, extra: true })));
+  if (!Array.isArray(r.ejOrden) || !r.ejOrden.length) return todos;
+  const pos = (e) => { const i = r.ejOrden.indexOf(slug(e.n)); return i < 0 ? Infinity : i; };   // el orden que pusiste hoy; lo nuevo va al final
+  return todos.map((e, i) => [e, i]).sort((a, b) => pos(a[0]) - pos(b[0]) || a[1] - b[1]).map(([e]) => e);
 }
 export const regGym = (data, f) => (data.dias[f] && data.dias[f].gym) || {};
 export function ultimoPeso(data, k, antesDe) {

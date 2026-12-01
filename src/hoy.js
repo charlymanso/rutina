@@ -5,7 +5,7 @@ import * as Nube from './cloud.js';
 import { h, icon, clone, num, toast, sacar, deslizable, sheets, sheet, field, swt } from './ui.js';
 import { buscarAlimento, macroTxt, r1, f1, itemsEditor, itemsText } from './campos.js';
 import { data, diaReg, commit, toggleHecho, S, setEj, guardarLocal } from './core.js';
-import { NOMBRE_COMIDA, elegirPlato, editSesion, cambiarEntrenoDia, quitarEntrenoHoy, barraEntreno } from './editores.js';
+import { NOMBRE_COMIDA, elegirPlato, editSesion, cambiarEntrenoDia, quitarEntrenoHoy, barraEntreno, ordenBtns } from './editores.js';
 import { irAuth } from './cuenta.js';
 import { render, go } from './app.js';
 
@@ -191,7 +191,13 @@ export function abrirEntrenoHoy(f) {
     if (r.gym) delete r.gym[k]; commit(); pintar();
     toast(`“${e.n}” quitado de hoy.`, () => { const q = diaReg(f); if (antes.extra) q.ejExtra = antes.extra; else delete q.ejExtra; if (antes.quitar) q.ejQuitar = antes.quitar; else delete q.ejQuitar; if (antes.reg) { q.gym = q.gym || {}; q.gym[k] = antes.reg; } commit(); pintar(); });
   };
-  const fichas = (ses, reg, lista) => lista.map((e) => {
+  // Cambiar el orden de hoy dentro de un grupo de fichas (la sesión o una sesión sumada); se guarda solo para hoy
+  const moverEj = (lista, i, j) => {
+    const grupo = lista.map((e) => L.slug(e.n)), todos = L.ejerciciosDelDia(data, d).map((e) => L.slug(e.n)), huecos = todos.map((k, n) => (grupo.includes(k) ? n : -1)).filter((n) => n >= 0);
+    grupo.splice(j, 0, grupo.splice(i, 1)[0]); huecos.forEach((n, m) => { todos[n] = grupo[m]; });
+    diaReg(f).ejOrden = todos; commit(); pintar();
+  };
+  const fichas = (ses, reg, lista) => lista.map((e, i) => {
     const k = L.slug(e.n), x = reg[k] || {}, u = e.c ? L.ultimoPeso(data, k, f) : null, nota = L.notaEjercicio(data, k);
     const kgActual = x.kg != null ? x.kg : (u ? u.kg : null), sugerido = x.kg == null && !!u;     // si hoy no has puesto nada, se recuerda el de la última vez
     const mover = (delta) => guardar(k, { kg: Math.max(0, Math.round(((kgActual ?? 0) + delta) * 100) / 100) });
@@ -204,6 +210,7 @@ export function abrirEntrenoHoy(f) {
           onclick: () => { const mejor = L.mejorPeso(data, k, f); guardar(k, { hecho: !x.hecho, ...(!x.hecho && x.kg == null && u ? { kg: u.kg } : {}) }); if (!x.hecho && mejor != null && kgActual != null && kgActual > mejor) toast(`Nueva marca en ${e.n}: ${L.kgTxt(kgActual)} kg`); } }, icon('check')),   // al marcarlo se guarda el peso recordado
         h('div', { class: 'grow' }, h('div', { class: 'ficha-nombre' }, e.n, e.extra ? h('span', { class: 'tag' }, 'Extra') : null),
           h('button', { type: 'button', class: 'esquema', id: 'esq-' + k, 'aria-label': `Cambiar series y repeticiones de ${e.n}`, onclick: () => editarSeries(ses, e, k, x) }, h('span', { class: 'num' }, x.s || e.s), x.s && !e.extra ? h('span', { class: 'mute small' }, ` · plan ${e.s}`) : null, h('span', { class: 'chev' }, ' ›'))),
+        lista.length > 1 ? ordenBtns(i, lista.length, (j) => moverEj(lista, i, j), e.n) : null,
         h('button', { type: 'button', class: 'x quitar-ej', id: 'quitar-' + k, 'aria-label': 'Quitar ' + e.n + ' de hoy', onclick: () => quitarEj(e, k) }, '×')),
       h('div', { class: 'ficha-campos' },
         e.c ? h('div', { class: 'campo' }, h('span', { class: 'label' }, 'Peso'), h('div', { class: 'kgbox' }, h('button', { type: 'button', class: 'mas', 'aria-label': 'Quitar 2,5 kg', onclick: () => mover(-2.5) }, '−'), kg, h('span', { class: 'kgu' }, 'kg'), h('button', { type: 'button', class: 'mas', 'aria-label': 'Sumar 2,5 kg', onclick: () => mover(2.5) }, '+'))) : null,
@@ -228,12 +235,11 @@ export function abrirEntrenoHoy(f) {
     cuerpo.replaceChildren(
       h('div', {}, h('div', { class: 'label' }, `Entreno${ses.min ? ' · ' + ses.min : ''}`), h('h2', { class: 'grande-titulo', id: 'entreno-titulo' }, L.tituloEntreno(data, d)),
         h('div', { class: 'row', style: 'padding:8px 0 0;gap:10px;min-height:0' }, h('div', { class: 'bar grow' }, h('i', { style: `width:${total ? Math.round(hechos / total * 100) : 0}%` })), h('span', { class: 'num mute', id: 'entreno-progreso' }, `${hechos} de ${total}`))),
-      ...fichas(ses, reg, ejs.filter((e) => !e.bloque && !e.extra)),
+      ...fichas(ses, reg, ejs.filter((e) => !e.bloque)),
       ...L.bloquesDelDia(data, d).flatMap((b) => { const mios = ejs.filter((e) => e.bloque === b.id); return [
         h('div', { class: 'row bloque-cab', id: 'bloque-' + b.id, style: 'padding:6px 4px 0;min-height:0' }, h('div', { class: 'grow' }, h('div', { class: 'label' }, 'Sesión sumada'), h('h3', { class: 'bloque-titulo' }, b.t)),
           h('button', { class: 'btn plain', id: 'bloque-quitar-' + b.id, onclick: () => quitarBloque(b, mios) }, 'Quitar sesión')),
         ...(mios.length ? fichas(ses, reg, mios) : [h('p', { class: 'mute small', style: 'padding-left:4px' }, 'Todos sus ejercicios están quitados de hoy.')])]; }),
-      ...fichas(ses, reg, ejs.filter((e) => e.extra)),
       h('p', { class: 'hint-swipe mute small' }, 'Desliza un ejercicio hacia la izquierda para quitarlo de hoy.'),
       h('div', { class: 'row', style: 'padding:0;min-height:0;flex-wrap:wrap;gap:4px 12px' }, h('button', { class: 'btn sec', id: 'ej-elegir', onclick: () => elegirEjerciciosHoy(f) }, 'Elegir ejercicios'), h('button', { class: 'btn sec', id: 'ej-anadir', onclick: () => anadirEjercicio(f) }, '+ Nuevo'), h('button', { class: 'btn sec', id: 'bloque-anadir', onclick: () => anadirBloque(f) }, '+ Añadir otra sesión'),
         quitados.length ? h('button', { class: 'btn plain', id: 'ej-restaurar', onclick: () => { delete diaReg(f).ejQuitar; commit(); pintar(); } }, `Restaurar ${quitados.length} quitado${quitados.length === 1 ? '' : 's'}`) : null),
