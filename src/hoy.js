@@ -138,6 +138,19 @@ export function elegirEjerciciosHoy(f) {
     else (r.ejExtra ||= []).push({ n: x.n, s: x.s || '3×10', c: !!x.c });
     commit(); pintar(); if (S.entrenoGrande) S.entrenoGrande();
   };
+  // La última vez que hiciste este grupo (Push, Pull, Pierna…): qué hiciste y con cuánto, y un botón para repetirlo hoy
+  const gPrincipal = L.grupoSesion(ses.t), ultima = gPrincipal !== 'otros' ? L.ultimaVezGrupo(data, gPrincipal, f) : null, previo = h('div', { id: 'ultima-vez' });
+  const repetir = () => {
+    const quiero = new Set(ultima.ejs.map((e) => e.k)), cat = new Map(L.catalogoEjercicios(data).map((x) => [x.k, x]));
+    for (const e of L.ejerciciosDelDia(data, d)) { const k = L.slug(e.n), x = cat.get(k); if (x && x.grupo === gPrincipal && !quiero.has(k)) alternar(x, true); }
+    const hoy = new Set(L.ejerciciosDelDia(data, d).map((e) => L.slug(e.n)));
+    for (const e of ultima.ejs) if (!hoy.has(e.k)) alternar(cat.get(e.k) || { k: e.k, n: e.n, s: e.s, c: e.kg != null }, false);
+    const r = diaReg(f), resto = L.ejerciciosDelDia(data, d).map((e) => L.slug(e.n)).filter((k) => !quiero.has(k)); r.ejOrden = [...ultima.ejs.map((e) => e.k), ...resto];   // en el orden de aquel día
+    commit(); pintar(); if (S.entrenoGrande) S.entrenoGrande(); toast(`Hoy, lo mismo que el ${L.fechaCorta(L.parseISO(ultima.f))}.`);
+  };
+  if (ultima) previo.append(h('div', { class: 'card ultima' }, h('div', { class: 'label' }, `La última vez · ${L.parseISO(ultima.f).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}`),
+    h('p', { class: 'small', id: 'ultima-lista' }, ultima.ejs.map((e) => e.n + (e.kg != null ? ` ${L.kgTxt(e.kg)} kg` : '')).join(' · ')),
+    h('button', { type: 'button', class: 'btn sec', id: 'ultima-repetir', style: 'align-self:flex-start', onclick: repetir }, 'Repetir lo de ese día')));
   function pintar() {
     const hoy = new Set(L.ejerciciosDelDia(data, d).map((e) => L.slug(e.n))), t = normalizar(q.value.trim());
     const todos = L.catalogoEjercicios(data).filter((x) => !grupos.size || grupos.has(x.grupo) || hoy.has(x.k)), vis = t ? todos.filter((x) => normalizar(x.n).includes(t)) : todos;
@@ -147,7 +160,7 @@ export function elegirEjerciciosHoy(f) {
       : [h('p', { class: 'mute small', style: 'padding:14px' }, 'Ningún ejercicio coincide.')]));
   }
   q.addEventListener('input', pintar); pintar();
-  sheet({ title: nombres.length ? `Ejercicios de ${nombres.join(' y ')}` : 'Tus ejercicios', cancel: 'Listo', body: [cuenta, q, lista, h('p', { class: 'mute small' }, 'Marca lo que vas a hacer hoy. Solo cambia hoy: tu sesión del plan sigue igual.')] });
+  sheet({ title: nombres.length ? `Ejercicios de ${nombres.join(' y ')}` : 'Tus ejercicios', cancel: 'Listo', body: [previo, cuenta, q, lista, h('p', { class: 'mute small' }, 'Marca lo que vas a hacer hoy. Solo cambia hoy: tu sesión del plan sigue igual.')] });
 }
 export function anadirBloque(f) {
   const d = L.parseISO(f), ses = L.sesionDelDia(data, d); if (!ses) return;

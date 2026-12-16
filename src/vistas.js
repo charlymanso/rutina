@@ -96,10 +96,24 @@ export function viewCompra() {
     h('button', { class: 'btn sec', id: 'add-compra', style: 'align-self:flex-start', onclick: anadirCompra }, '+ Añadir a la lista'),
     total ? h('div', { class: 'shop' }, secciones) : h('div', { class: 'card empty' }, h('p', {}, 'Tu lista aparecerá aquí cuando añadas platos al menú o cosas por tu cuenta.'), h('button', { class: 'btn', onclick: () => go('semana') }, 'Ir al menú')));
 }
+/* Historial: lo que hiciste cada día, del más reciente al más antiguo; al tocar un día se ve el detalle. */
+function abrirHistorial() {
+  const todos = L.historialEntrenos(data, L.iso(L.addDays(L.hoy(), 1))), fecha = (f, o) => L.parseISO(f).toLocaleDateString('es-ES', o);
+  let n = 15; const lista = h('div', { class: 'stack', style: 'gap:10px' });
+  const detalle = (x) => sheet({ title: x.titulo || 'Entreno', cancel: 'Cerrar', body: [h('div', { class: 'label' }, fecha(x.f, { weekday: 'long', day: 'numeric', month: 'long' })),
+    h('div', { class: 'group', id: 'historial-dia' }, x.ejs.map((e) => h('div', { class: 'row', style: 'min-height:44px' }, h('div', { class: 'grow' }, e.n, e.s ? h('div', { class: 'sub num' }, e.s) : null),
+      h('span', { class: 'mute num small' }, e.kgs && e.kgs.some((v) => v != null) ? e.kgs.map((v) => (v == null ? '—' : L.kgTxt(v))).join('/') + ' kg' : e.kg != null ? `${L.kgTxt(e.kg)} kg` : e.hecho ? 'hecho' : 'sin hacer'))))] });
+  const pintar = () => lista.replaceChildren(h('div', { class: 'group', id: 'historial-lista' }, todos.slice(0, n).map((x) => h('button', { class: 'row tap', type: 'button', onclick: () => detalle(x) },
+      h('div', { class: 'grow' }, x.titulo || 'Entreno', h('div', { class: 'sub' }, `${fecha(x.f, { weekday: 'short', day: 'numeric', month: 'short' })} · ${x.ejs.filter((e) => e.hecho).length} ejercicios`)), h('span', { class: 'chev' }, '›')))),
+    todos.length > n ? h('button', { class: 'btn plain', id: 'historial-mas', onclick: () => { n += 15; pintar(); } }, 'Ver más') : null);
+  pintar();
+  sheet({ title: 'Historial', cancel: 'Cerrar', body: todos.length ? [lista] : [h('p', { class: 'mute' }, 'Aún no has marcado ningún entreno como hecho.')] });
+}
 export function viewEntreno() {
   const ses = data.entreno.sesiones, dias = L.diasEntrenoSemana(data);
   return h('div', { class: 'page' },
     h('div', { class: 'head' }, h('div', {}, h('h1', { class: 'title' }, 'Entreno'), h('p', { class: 'subtitle' }, ses.length ? `${ses.length} ${ses.length === 1 ? 'sesión' : 'sesiones'} · ${dias} ${dias === 1 ? 'día' : 'días'} a la semana` : 'Aún no has creado sesiones')), h('button', { class: 'btn', id: 'nueva-sesion', onclick: () => editSesion(null) }, 'Nueva sesión')),
+    (() => { const n = L.historialEntrenos(data, L.iso(L.addDays(L.hoy(), 1))).length; return n ? h('div', { class: 'group' }, h('button', { class: 'row tap', id: 'historial', type: 'button', onclick: abrirHistorial }, h('div', { class: 'grow' }, 'Historial', h('div', { class: 'sub' }, `${n} ${n === 1 ? 'entreno guardado' : 'entrenos guardados'}`)), h('span', { class: 'chev' }, '›'))) : null; })(),
     ses.length ? h('div', { class: 'group' }, rowOf('Hora habitual del entreno', h('input', { type: 'time', id: 'hora-entreno', value: data.entreno.hora, style: 'width:7.2rem', onchange: (e) => { data.entreno.hora = e.target.value || data.entreno.hora; commit(); } }))) : null,
     ses.length ? ses.map((s, i) => h('section', { class: 'card', id: 'sesion-' + s.id },
       h('div', { class: 'row', style: 'padding:0;min-height:0;gap:10px' }, h('div', { class: 'grow' }, h('div', { class: 'label' }, `${L.diasTexto(s.dias)}${s.min ? ' · ' + s.min : ''}`), h('h2', { class: 'sec' }, s.t)),

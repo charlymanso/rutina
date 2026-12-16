@@ -287,6 +287,19 @@ assert.equal(L.esVersionNueva('0.1.10', 'v0.1.9'), false);
     assert.deepEqual(m.entreno.sesiones[0].ej.map((e) => e.n), ['Press banca', 'Fondos'], 'el plan no cambia');
     assert.deepEqual(normalize({ dias: { [f]: { ejOrden: ['x', 3, ''] } } }).dias[f].ejOrden, ['x']);
   }
+  // historial y "la última vez"
+  {
+    const m = normalize(makeTemplate());
+    m.entreno.sesiones = [{ id: 'p', t: 'Push', dias: [], ej: [{ n: 'Press banca', s: '4×8', c: true }] }, { id: 'f1', t: 'Sesión Fisio 1', dias: [], ej: [{ n: 'Plancha frontal', s: '3×30 s', c: false }] }];
+    m.dias = { '2026-12-01': { entreno: 'p', gym: { 'press-banca': { kg: 70, hecho: true }, 'aperturas': { kg: 10, hecho: true } }, ejExtra: [{ n: 'Aperturas', s: '3×12', c: true }], ejOrden: ['aperturas', 'press-banca'] },
+      '2026-12-03': { entreno: 'f1', gym: { 'plancha-frontal': { hecho: true } } }, '2026-12-05': { gym: { 'press-banca': { kg: 75, hecho: false } } }, '2026-12-08': { gym: { 'press-banca': { kg: 80, hecho: true } } } };
+    const hst = L.historialEntrenos(m);
+    assert.deepEqual(hst.map((x) => x.f), ['2026-12-08', '2026-12-03', '2026-12-01'], 'solo días con algo hecho, del más reciente al más antiguo');
+    assert.equal(hst[1].titulo, 'Sesión Fisio 1'); assert.equal(hst[0].titulo, 'Push', 'sin sesión elegida, el título sale de lo que hiciste');
+    assert.deepEqual(hst[2].ejs.map((e) => e.k), ['aperturas', 'press-banca'], 'en el orden de aquel día');
+    const u = L.ultimaVezGrupo(m, 'push', '2026-12-08'); assert.equal(u.f, '2026-12-01'); assert.deepEqual(u.ejs.map((e) => [e.n, e.kg]), [['Aperturas', 10], ['Press banca', 70]]);
+    assert.equal(L.ultimaVezGrupo(m, 'pierna', '2026-12-09'), null); assert.equal(L.historialEntrenos(m, '2026-12-02').length, 1);
+  }
   // extras de la compra
   const c = makeTemplate(); c.extrasCompra = [{ id: 'x1', n: 'Papel de cocina', q: '2 packs', s: 'otros', ok: false }, { id: 'x2', n: 'Pollo extra', q: '', s: 'carne', ok: false }];
   { const ls = L.lineasCompra(c, 2); assert.ok(ls.includes('Papel de cocina (2 packs)') && ls.includes('Pollo extra') && ls.every((x) => !x.startsWith('-') && x === x.trim()), 'para Recordatorios: una cosa por línea, sin títulos');

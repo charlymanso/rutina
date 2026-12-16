@@ -62,7 +62,7 @@ const guardado = (p) => p.evaluate(() => { const f = (x) => `${x.getFullYear()}-
   await p.click('#cambiar-entreno'); await p.waitForSelector('.sheet'); ok((await p.textContent('.sheet header h3')) === 'Añadir entreno' && await p.locator('#cambiar-descanso').count() === 0 && await p.locator('#cambiar-nueva').count() === 1, 'La hoja "Añadir entreno" lista tus sesiones y "Crear una sesión nueva", sin opción de descanso');
   await p.click('#cambiar-s1'); await p.waitForTimeout(300); ok((await p.textContent('#slot-gym')).includes('Empuje') && await p.locator('#cambiar-entreno').count() === 0, 'Elegir una sesión la añade a hoy y desaparece el botón suelto');
   // ---- sin ninguna sesión creada ----
-  const v = await nuevo(b, { blanco: true }); await v.waitForSelector('#cambiar-entreno'); ok((await v.textContent('#cambiar-entreno')) === 'Añadir entreno', 'Sin sesiones también ofrece "Añadir entreno"');
+  const v = await nuevo(b, { blanco: true }); await v.waitForSelector('#cambiar-entreno'); ok((await v.textContent('#cambiar-entreno')) === 'Elegir entreno' && (await v.textContent('#entreno-hoy')) === '¿Entrenas hoy?', 'Sin días fijos ofrece "Elegir entreno"');
   await v.click('#cambiar-entreno'); await v.waitForSelector('.sheet'); ok((await v.textContent('.sheet header h3')) === 'Nueva sesión', 'Y abre directamente el editor para crear la primera');
   // ---- orden de la barra: Compra a la izquierda, Hoy en medio y más grande ----
   const nombres = await p.locator('nav .nav .nl').allTextContents(); ok(nombres.join(',') === 'Compra,Menú,Hoy,Entreno,Ajustes', 'Orden: ' + nombres.join(' · ')); ok((await p.locator('nav .nav.principal .nl').textContent()) === 'Hoy', 'Hoy es el destacado');

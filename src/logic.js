@@ -368,3 +368,27 @@ export function ingredientesParecidos(data, a, max = 3) {
   return Object.entries(data.ingredientes).filter(([, g]) => g.u === a.u).map(([id, g]) => { const pg = palabras(g.n); let comunes = 0; for (const w of pg) if (pa.has(w)) comunes++; return { id, g, comunes, peso: pg.size ? comunes / pg.size : 0 }; })
     .filter((x) => x.comunes > 0).sort((x, y) => y.peso - x.peso || y.comunes - x.comunes || (y.g.uso || 0) - (x.g.uso || 0)).slice(0, max);
 }
+
+// ---- historial de entrenos ----
+// Cada día con algún ejercicio hecho o con kilos anotados, del más reciente al más antiguo. El título sale de la sesión que elegiste ese día
+// o, si no la elegiste, de los grupos de lo que hiciste (el plan semanal puede haber cambiado desde entonces).
+export function historialEntrenos(data, antesDe) {
+  const cat = new Map(catalogoEjercicios(data).map((x) => [x.k, x])), out = [];
+  for (const f of Object.keys(data.dias).sort().reverse()) {
+    if (antesDe && f >= antesDe) continue;
+    const r = data.dias[f], g = r.gym || {}, orden = Array.isArray(r.ejOrden) ? r.ejOrden : [];
+    const ejs = Object.entries(g).filter(([, v]) => v && (v.hecho || v.kg != null)).map(([k, v]) => { const x = cat.get(k); return { k, n: x ? x.n : k, grupo: x ? x.grupo : 'otros', kg: v.kg == null ? null : v.kg, kgs: Array.isArray(v.kgs) ? v.kgs : null, s: v.s || (x && x.s) || '', hecho: !!v.hecho }; });
+    if (!ejs.some((e) => e.hecho)) continue;
+    const pos = (k) => { const i = orden.indexOf(k); return i < 0 ? Infinity : i; }; ejs.sort((a, b) => pos(a.k) - pos(b.k));
+    const elegidas = [r.entreno, ...(Array.isArray(r.bloques) ? r.bloques : [])].map((id) => id && sesionPorId(data, id)).filter(Boolean);
+    const grupos = GRUPOS_EJ.map(([gr]) => gr).filter((gr) => ejs.some((e) => e.hecho && e.grupo === gr));
+    const titulo = elegidas.length ? elegidas.map((x) => x.t).join(' + ') : grupos.filter((gr) => gr !== 'otros' || grupos.length === 1).map((gr) => GRUPOS_EJ.find(([y]) => y === gr)[1]).join(' + ');
+    out.push({ f, titulo, grupos, ejs });
+  }
+  return out;
+}
+// La última vez (antes de un día) que hiciste ejercicios de un grupo: qué hiciste de ese grupo y con cuánto peso
+export function ultimaVezGrupo(data, grupo, antesDe) {
+  const dia = historialEntrenos(data, antesDe).find((x) => x.ejs.some((e) => e.hecho && e.grupo === grupo)); if (!dia) return null;
+  return { f: dia.f, ejs: dia.ejs.filter((e) => e.hecho && e.grupo === grupo) };
+}

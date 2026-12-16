@@ -294,8 +294,8 @@ export function quitarEntrenoHoy(f, d) {
 }
 export function barraEntreno(d, f) {
   if (L.sesionDelDia(data, d)) return null;   // si hay entreno, se abre y se cambia desde su tarjeta
-  return h('div', { class: 'row', style: 'padding:0 4px;min-height:0' }, h('div', { class: 'grow small mute', id: 'entreno-hoy' }, 'Hoy toca descanso'),
-    h('button', { class: 'btn plain', id: 'cambiar-entreno', onclick: () => anadirEntrenoHoy(f) }, 'Añadir entreno'));
+  return h('div', { class: 'row', style: 'padding:0 4px;min-height:0' }, h('div', { class: 'grow small mute', id: 'entreno-hoy' }, L.diasEntrenoSemana(data) ? 'Hoy toca descanso' : '¿Entrenas hoy?'),   // sin días fijos, cada día eliges qué toca
+    h('button', { class: 'btn plain', id: 'cambiar-entreno', onclick: () => anadirEntrenoHoy(f) }, L.diasEntrenoSemana(data) ? 'Añadir entreno' : 'Elegir entreno'));
 }
 export function bienvenida() {
   if (S.bienvenida && sheets.includes(S.bienvenida)) return;   // ya está abierta
